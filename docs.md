@@ -15,7 +15,7 @@ You should preferably not be using these outputs directly. Instead, you should u
 
 The latest commit to the development branch of niri.
 
-Currently, this is exactly commit [`c3e2566`](https://github.com/niri-wm/niri/tree/c3e25664b36f820ae7d4ec9eecfbdd26bd1db088) which was authored on `2026-09-24 17:05:24`.
+Currently, this is exactly commit [`af0f7f3`](https://github.com/niri-wm/niri/tree/af0f7f382300633a8fe672a8306c4c9215f3a5b0) which was authored on `2026-11-27 12:48:40`.
 
 > [!warning]
 > `niri-unstable` is not a released version, there are no stability guarantees, and it may break your workflow from itme to time.

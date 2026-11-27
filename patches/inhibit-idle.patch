@@ -1,19 +1,7 @@
-Add an `inhibit-idle` window rule (upstream PR YaLTeR/niri#2373).
-
-Lets a window keep the idle notifier from firing, either unconditionally
-(`inhibit-idle "always"`) or only while it is fullscreen
-(`inhibit-idle "fullscreen"`). `inhibit-idle null` explicitly clears the rule
-again for a later, more specific match.
-
-Source: https://github.com/ppenguin/niri/tree/inhibit_idle
-Regenerated against the niri-unstable rev pinned in this flake's lock so it
-applies without fuzz; refresh it from that branch when it stops applying.
-diff --git a/niri-config/src/appearance.rs b/niri-config/src/appearance.rs
-index a1c8327..dfe1343 100644
 --- a/niri-config/src/appearance.rs
 +++ b/niri-config/src/appearance.rs
-@@ -622,6 +622,12 @@ pub enum BlockOutFrom {
-     ScreenCapture,
+@@ -637,6 +637,12 @@ pub enum BlockOutKind {
+     Hide,
  }
  
 +#[derive(knuffel::DecodeScalar, Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,8 +13,6 @@ index a1c8327..dfe1343 100644
  #[derive(knuffel::Decode, Debug, Default, Clone, Copy, PartialEq)]
  pub struct BorderRule {
      #[knuffel(child)]
-diff --git a/niri-config/src/lib.rs b/niri-config/src/lib.rs
-index fad654b..af12605 100644
 --- a/niri-config/src/lib.rs
 +++ b/niri-config/src/lib.rs
 @@ -1145,6 +1145,36 @@ mod tests {
@@ -66,7 +52,7 @@ index fad654b..af12605 100644
      #[test]
      fn parse() {
          let parsed = do_parse(
-@@ -2421,6 +2451,7 @@ mod tests {
+@@ -2426,6 +2456,7 @@ mod tests {
                              saturation: None,
                          },
                      },
@@ -74,8 +60,6 @@ index fad654b..af12605 100644
                  },
              ],
              layer_rules: [
-diff --git a/niri-config/src/window_rule.rs b/niri-config/src/window_rule.rs
-index b3543f9..1859b30 100644
 --- a/niri-config/src/window_rule.rs
 +++ b/niri-config/src/window_rule.rs
 @@ -7,7 +7,7 @@ use crate::appearance::{
@@ -87,30 +71,29 @@ index b3543f9..1859b30 100644
  
  #[derive(knuffel::Decode, Debug, Default, Clone, PartialEq)]
  pub struct WindowRule {
-@@ -80,6 +80,8 @@ pub struct WindowRule {
-     pub pinch_sensitivity: Option<FloatOrInt<0, 100>>,
-     #[knuffel(child, unwrap(argument))]
+@@ -82,6 +82,8 @@ pub struct WindowRule {
      pub tiled_state: Option<bool>,
+     #[knuffel(child, unwrap(argument))]
+     pub offscreen_fps: Option<FloatOrInt<0, 30>>,
 +    #[knuffel(child, unwrap(argument))]
 +    pub inhibit_idle: Option<Option<InhibitIdle>>,
      #[knuffel(child, default)]
      pub background_effect: BackgroundEffectRule,
      #[knuffel(child, default)]
-diff --git a/src/niri.rs b/src/niri.rs
-index 2705d6d..50ee830 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -18,7 +18,8 @@ use niri_config::input::XkbFile;
+@@ -18,8 +18,8 @@ use niri_config::input::XkbFile;
  use niri_config::output::MaxBpc;
  use niri_config::window_rule::VrrRule;
  use niri_config::{
 -    Bind, Config, FloatOrInt, Key, Modifiers, OutputName, TrackLayout, WarpMouseToFocusMode,
+-    WorkspaceReference, Xkb,
 +    Bind, Config, FloatOrInt, InhibitIdle, Key, Modifiers, OutputName, TrackLayout,
-+    WarpMouseToFocusMode,
-     WorkspaceReference, Xkb,
++    WarpMouseToFocusMode, WorkspaceReference, Xkb,
  };
  use smithay::backend::allocator::Fourcc;
-@@ -4369,7 +4370,17 @@ impl Niri {
+ use smithay::backend::input::{InputTime, Keycode};
+@@ -4580,7 +4580,17 @@ impl Niri {
                  with_states(surface, |states| {
                      surface_primary_scanout_output(surface, states).is_some()
                  })
@@ -129,8 +112,6 @@ index 2705d6d..50ee830 100644
          self.idle_notifier_state.set_is_inhibited(is_inhibited);
      }
  
-diff --git a/src/window/mod.rs b/src/window/mod.rs
-index c6a24b1..b6e8a7c 100644
 --- a/src/window/mod.rs
 +++ b/src/window/mod.rs
 @@ -4,7 +4,7 @@ use niri_config::utils::MergeWith as _;
@@ -142,7 +123,7 @@ index c6a24b1..b6e8a7c 100644
  };
  use niri_ipc::ColumnDisplay;
  use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
-@@ -131,6 +131,9 @@ pub struct ResolvedWindowRules {
+@@ -134,6 +134,9 @@ pub struct ResolvedWindowRules {
  
      /// Rules for this window's popups.
      pub popups: ResolvedPopupsRules,
@@ -152,9 +133,9 @@ index c6a24b1..b6e8a7c 100644
  }
  
  impl<'a> WindowRef<'a> {
-@@ -315,6 +318,9 @@ impl ResolvedWindowRules {
-                 if let Some(x) = rule.tiled_state {
-                     resolved.tiled_state = Some(x);
+@@ -321,6 +324,9 @@ impl ResolvedWindowRules {
+                 if let Some(x) = rule.offscreen_fps {
+                     resolved.offscreen_fps = x.0;
                  }
 +                if let Some(x) = rule.inhibit_idle {
 +                    resolved.inhibit_idle = x;
